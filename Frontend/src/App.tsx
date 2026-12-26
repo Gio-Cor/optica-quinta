@@ -1,38 +1,64 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Product, User, CartItem, LensOption } from './types';
+import { MessageCircle } from 'lucide-react';
+import { Product, User, SiteSettings } from './types';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { Catalog } from './components/Catalog';
-import { AppointmentSection } from './components/AppointmentSection';
 import { ContactSection } from './components/ContactSection';
 import { AdminPanel } from './components/AdminPanel';
 import { Chatbot } from './components/Chatbot';
 import { Footer } from './components/Footer';
 import { VirtualTryOnModal } from './components/VirtualTryOnModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { CartPage } from './components/CartPage';
 import { AuthForm } from './components/AuthForm';
-import { UserProfile } from './components/UserProfile';
-import { supabase } from './supabaseClient';
-import { showAlert } from './utils/swal';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
+import { supabase } from './supabaseClient';
+import { api } from './services/api';
+import { buildWhatsAppUrl, DEFAULT_WHATSAPP_MESSAGE } from './utils/whatsapp';
+
+const isAdminPath = (pathname: string) =>
+  pathname === '/admin' || pathname.startsWith('/admin/');
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('home');
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [activeSection, setActiveSection] = useState('home');
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [tryOnProduct, setTryOnProduct] = useState<Product | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>({
+    whatsapp_number: '',
+    whatsapp_message: DEFAULT_WHATSAPP_MESSAGE,
+  });
+
   const [loggedInUser, setLoggedInUser] = useState<User | null>(() => {
     try {
       const saved = localStorage.getItem('adminUser');
       return saved ? JSON.parse(saved) : null;
-    } catch (e) {
+    } catch {
       localStorage.removeItem('adminUser');
       return null;
     }
   });
+
+  const adminRoute = isAdminPath(pathname);
+
+  const navigateToPath = useCallback((nextPath: string) => {
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    setPathname(nextPath);
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    const settings = await api.getSiteSettings();
+    setSiteSettings(settings);
+  }, []);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -50,7 +76,7 @@ export default function App() {
             role: userData.role,
             full_name: userData.full_name || '',
             address: userData.address || '',
-            payment_method: userData.payment_method || ''
+            payment_method: userData.payment_method || '',
           };
           setLoggedInUser(user);
           localStorage.setItem('adminUser', JSON.stringify(user));
@@ -64,246 +90,201 @@ export default function App() {
       setSessionLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
-        setActiveTab('reset-password');
+        setIsPasswordRecovery(true);
+        navigateToPath('/admin');
       }
     });
 
     const handlePopState = (e: PopStateEvent) => {
+      setPathname(window.location.pathname);
       if (!e.state?.productId) setDetailProduct(null);
     };
+
     window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('popstate', handlePopState);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [navigateToPath]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setLoggedInUser(null);
+    localStorage.removeItem('adminToken');
+    localStorage.removeItem('adminUser');
+  };
+
+  const handleNavigateSection = (section: string) => {
+    setActiveSection(section);
+    if (isAdminPath(window.location.pathname)) {
+      navigateToPath('/');
+    }
+    const targetId =
+      section === 'catalog'
+        ? 'catalog-section'
+        : section === 'contact'
+        ? 'contact-section'
+        : 'home-section';
+
+    window.setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 30);
+  };
 
   const handleOpenDetail = (product: Product) => {
     setDetailProduct(product);
     const urlSlug = product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     window.history.pushState({ productId: product.id }, '', `/producto/${urlSlug}`);
+    setPathname(`/producto/${urlSlug}`);
   };
 
   const handleCloseDetail = () => {
     setDetailProduct(null);
-    window.history.pushState({}, '', '/');
+    navigateToPath('/');
   };
 
-  const handleAddToCart = (product: Product, quantity: number = 1, lensOption?: LensOption, redirect: boolean = true): boolean => {
-    const defaultLensOption: LensOption = { id: 1, name: 'Solo Armazón', price_add: 0, is_active: true };
-    const optionToUse = lensOption || defaultLensOption;
-
-    const optionName = optionToUse.name.toLowerCase();
-    const requiresAuth = optionName.includes('receta') || optionName.includes('cita');
-
-    if (requiresAuth && !loggedInUser) {
-      showAlert(
-        'Identificación Requerida',
-        'Para comprar productos con receta médica y cita en tienda debes iniciar sesión.',
-        'warning'
-      );
-      setActiveTab('admin');
-      return false;
-    }
-
-    // Validar stock disponible sumando lo que ya está en el carrito
-    const existingQty = cartItems
-      .filter(item => item.product.id === product.id)
-      .reduce((sum, item) => sum + item.quantity, 0);
-
-    const totalRequested = existingQty + quantity;
-
-    if (totalRequested > (product.stock ?? 0)) {
-      showAlert(
-        'Stock Insuficiente',
-        `No puedes agregar más unidades de este producto. El stock disponible es de ${product.stock ?? 0} unidades y ya tienes ${existingQty} en tu carrito.`,
-        'warning'
-      );
-      return false;
-    }
-
-    setCartItems(prev => {
-      const existing = prev.findIndex(item => item.product.id === product.id && item.lensOption.id === optionToUse.id);
-      if (existing >= 0) {
-        const newCart = [...prev];
-        newCart[existing].quantity += quantity;
-        return newCart;
-      }
-      return [...prev, { product, quantity, lensOption: optionToUse }];
-    });
-    
-    if (redirect) {
-      setActiveTab('cart');
-    }
-    return true;
-  };
-
-  const handleRemoveFromCart = (index: number) => {
-    const newCart = [...cartItems];
-    newCart.splice(index, 1);
-    setCartItems(newCart);
-  };
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'catalog': return <Catalog onTryOn={setTryOnProduct} onAddToCart={handleAddToCart} onViewDetail={handleOpenDetail} />;
-      case 'cart': return (
-        <CartPage
-          items={cartItems}
-          onRemove={handleRemoveFromCart}
-          onUpdateQuantity={(index, delta) => {
-            const newCart = [...cartItems];
-            const item = newCart[index];
-            if (!item) return;
-
-            const newQty = item.quantity + delta;
-
-            if (delta > 0 && newQty > (item.product.stock ?? 0)) {
-              showAlert(
-                'Stock Insuficiente',
-                `No puedes agregar más unidades de este producto. El stock disponible es de ${item.product.stock ?? 0} unidades.`,
-                'warning'
-              );
-              return;
-            }
-
-            item.quantity = Math.max(1, newQty);
-            setCartItems(newCart);
+  // --- Ruta /admin ---
+  if (adminRoute) {
+    if (isPasswordRecovery) {
+      return (
+        <ResetPasswordForm
+          onComplete={async () => {
+            await handleLogout();
+            setIsPasswordRecovery(false);
+            navigateToPath('/admin');
           }}
-          onAddToCart={handleAddToCart}
-          onCheckout={() => {
-            showAlert('¡Gracias por tu compra!', 'Tu orden ha sido procesada con éxito.', 'success');
-            setCartItems([]);
-            setActiveTab('home');
-          }}
-          onContinueShopping={() => setActiveTab('catalog')}
-          loggedInUser={loggedInUser}
-          onNavigateToTab={setActiveTab}
         />
       );
-      case 'appointments': return <AppointmentSection />;
-      case 'contact': return <ContactSection />;
-      case 'reset-password':
-        return <ResetPasswordForm onComplete={async () => {
-          await supabase.auth.signOut();
-          setActiveTab('admin');
-        }} />;
-      case 'admin':
-        if (sessionLoading) return (
-          <div className="min-h-screen flex items-center justify-center">
-            <div className="text-center">
-              <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-              <p className="text-ink/60 text-sm">Verificando sesión...</p>
-            </div>
-          </div>
-        );
+    }
 
-        if (!loggedInUser) {
-          return <AuthForm onLogin={(token, user) => {
+    if (sessionLoading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#f4f4f4]">
+          <div className="text-center">
+            <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-ink/60 text-sm">Verificando sesión...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (!loggedInUser) {
+      return (
+        <AuthForm
+          onLogin={(token, user) => {
             setLoggedInUser(user);
             localStorage.setItem('adminToken', token);
             localStorage.setItem('adminUser', JSON.stringify(user));
-          }} />;
-        }
-
-        if (loggedInUser.role === 'admin') {
-          return <AdminPanel
-            loggedInUser={loggedInUser}
-            onLogout={async () => {
-              await supabase.auth.signOut();
-              setLoggedInUser(null);
-              localStorage.removeItem('adminToken');
-              localStorage.removeItem('adminUser');
-            }}
-          />;
-        }
-
-        return <UserProfile
-          user={loggedInUser}
-          onUpdateUser={(updatedUser) => {
-            setLoggedInUser(updatedUser);
-            localStorage.setItem('adminUser', JSON.stringify(updatedUser));
           }}
-          onLogout={async () => {
-            await supabase.auth.signOut();
-            setLoggedInUser(null);
-            localStorage.removeItem('adminToken');
-            localStorage.removeItem('adminUser');
-          }}
-        />;
-
-      default: return (
-        <>
-          <Hero onShopNow={() => setActiveTab('catalog')} />
-          <div className="bg-accent text-white py-12 overflow-hidden whitespace-nowrap">
-            <div className="animate-marquee flex gap-20 items-center">
-              {[1, 2, 3, 4, 5].map(i => (
-                <div key={i} className="flex gap-20 items-center">
-                  <span className="font-serif italic text-3xl">Rodenstock Specialists</span>
-                  <span className="font-serif italic text-3xl">Precisely German</span>
-                  <span className="font-serif italic text-3xl">Optical Excellence</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <Catalog onTryOn={setTryOnProduct} onAddToCart={handleAddToCart} onViewDetail={handleOpenDetail} />
-          <AppointmentSection />
-          <ContactSection />
-        </>
+          onBackHome={() => navigateToPath('/')}
+        />
       );
     }
-  };
+
+    return (
+      <AdminPanel
+        loggedInUser={loggedInUser}
+        onLogout={handleLogout}
+        onSettingsUpdated={(updated) => setSiteSettings(updated)}
+        onGoToSite={() => {
+          loadSettings();
+          navigateToPath('/');
+        }}
+      />
+    );
+  }
+
+  // --- Sitio público ---
+  const floatingWhatsAppUrl = buildWhatsAppUrl(
+    siteSettings.whatsapp_number,
+    siteSettings.whatsapp_message || DEFAULT_WHATSAPP_MESSAGE
+  );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-paper">
       <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        cartCount={cartItems.reduce((acc, item) => acc + item.quantity, 0)}
-        onOpenCart={() => setActiveTab('cart')}
-        loggedInUser={loggedInUser}
-        onLogout={() => {
-          setLoggedInUser(null);
-          localStorage.removeItem('adminToken');
-          localStorage.removeItem('adminUser');
-        }}
+        activeSection={activeSection}
+        onNavigate={handleNavigateSection}
+        whatsappNumber={siteSettings.whatsapp_number}
+        whatsappMessage={siteSettings.whatsapp_message}
       />
 
       <main>
-        {renderContent()}
+        <Hero
+          onExploreCatalog={() => handleNavigateSection('catalog')}
+          whatsappNumber={siteSettings.whatsapp_number}
+          whatsappMessage={siteSettings.whatsapp_message}
+        />
+
+        <div className="bg-accent text-white py-10 overflow-hidden whitespace-nowrap">
+          <div className="animate-marquee flex gap-20 items-center">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex gap-20 items-center">
+                <span className="font-serif italic text-3xl">Rodenstock Specialists</span>
+                <span className="font-serif italic text-3xl">Asesoría Directa por WhatsApp</span>
+                <span className="font-serif italic text-3xl">Probador Virtual AR</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <Catalog
+          onTryOn={setTryOnProduct}
+          onViewDetail={handleOpenDetail}
+          whatsappNumber={siteSettings.whatsapp_number}
+        />
+
+        <ContactSection
+          whatsappNumber={siteSettings.whatsapp_number}
+          whatsappMessage={siteSettings.whatsapp_message}
+        />
       </main>
 
-      <Footer setActiveTab={setActiveTab} />
+      <Footer
+        onNavigate={handleNavigateSection}
+        whatsappNumber={siteSettings.whatsapp_number}
+        whatsappMessage={siteSettings.whatsapp_message}
+      />
+
       <Chatbot />
+
+      {floatingWhatsAppUrl && (
+        <a
+          href={floatingWhatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fixed bottom-6 right-6 z-[60] w-16 h-16 bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all"
+          title="Hablar con el vendedor por WhatsApp"
+          aria-label="Hablar con el vendedor por WhatsApp"
+        >
+          <MessageCircle className="w-8 h-8" />
+        </a>
+      )}
 
       <AnimatePresence>
         {tryOnProduct && (
           <VirtualTryOnModal
             product={tryOnProduct}
             onClose={() => setTryOnProduct(null)}
+            whatsappNumber={siteSettings.whatsapp_number}
           />
         )}
         {detailProduct && (
           <ProductDetailModal
             product={detailProduct}
             onClose={handleCloseDetail}
-            onAddToCart={handleAddToCart}
-            onTryOn={(p) => { handleCloseDetail(); setTryOnProduct(p); }}
-            onReserveAndBook={(p) => {
-              const reservationOption: LensOption = {
-                id: 999,
-                name: 'Reserva para Cristales Rodenstock (Cita en Tienda)',
-                price_add: 0,
-                is_active: true
-              };
-              const added = handleAddToCart(p, 1, reservationOption, false);
-              if (added) {
-                handleCloseDetail();
-                setActiveTab('appointments');
-              }
+            onTryOn={(p) => {
+              handleCloseDetail();
+              setTryOnProduct(p);
             }}
+            whatsappNumber={siteSettings.whatsapp_number}
           />
         )}
       </AnimatePresence>
@@ -314,7 +295,7 @@ export default function App() {
           100% { transform: translateX(-50%); }
         }
         .animate-marquee {
-          animation: marquee 20s linear infinite;
+          animation: marquee 24s linear infinite;
         }
       `}</style>
     </div>

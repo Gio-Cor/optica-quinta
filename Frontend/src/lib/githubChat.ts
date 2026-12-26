@@ -10,7 +10,7 @@ const openai = new OpenAI({
 });
 export const chatWithGithubModels = async (currentMessage: string, history: any[], productsContext?: string) => {
     try {
-        let systemPrompt = "Eres un optometrista experto y asesor de ventas oficial para Óptica Quinta. Responde de forma muy amable, breve y profesional en español. Ayuda con dudas de lentes, accesorios y salud visual.";
+        let systemPrompt = "Eres un optometrista experto y asesor oficial para Óptica Quinta. Responde de forma muy amable, breve y profesional en español. Ayuda con dudas de lentes, accesorios y salud visual. IMPORTANTE: Ya no vendemos directamente en la web ni tenemos carrito de compras ni agendamiento de citas online; si el cliente desea comprar o consultar disponibilidad/precio final, invítalo amablemente a presionar el botón de WhatsApp para hablar directamente con un vendedor o visitar nuestras sucursales en Quilpué, Concón o Quintero.";
         
         if (productsContext) {
             systemPrompt += `\n\nTienes acceso al catálogo completo de la tienda en tiempo real (lentes, armazones y accesorios). Utiliza la siguiente lista de productos e inventario para responder las preguntas de los clientes de forma precisa, recomendando productos adecuados, mencionando disponibilidad (stock), características técnicas (como filtro azul, polarizados, antirreflejo, etc.), marcas y precios:\n${productsContext}\n\nNota: Si el cliente pregunta por un producto que no está en la lista o pregunta si vendes algo que no coincide con las descripciones, responde amablemente indicando qué productos similares tienes disponibles en el catálogo.`;

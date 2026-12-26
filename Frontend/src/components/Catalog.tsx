@@ -1,13 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Camera, ShoppingCart } from 'lucide-react';
+import { Camera, MessageCircle, Search, Eye } from 'lucide-react';
 import { Product } from '../types';
 import { api } from '../services/api';
+import { buildWhatsAppUrl, buildProductWhatsAppMessage } from '../utils/whatsapp';
 
-export const Catalog = ({ onTryOn, onAddToCart, onViewDetail }: { onTryOn: (p: Product) => void, onAddToCart: (p: Product) => void, onViewDetail: (p: Product) => void }) => {
+interface CatalogProps {
+  onTryOn: (p: Product) => void;
+  onViewDetail: (p: Product) => void;
+  whatsappNumber: string;
+}
+
+export const Catalog = ({ onTryOn, onViewDetail, whatsappNumber }: CatalogProps) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<'todos' | 'lente' | 'accesorio'>('todos');
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const cargarProductos = async () => {
@@ -15,144 +23,241 @@ export const Catalog = ({ onTryOn, onAddToCart, onViewDetail }: { onTryOn: (p: P
         const productos = await api.getProducts();
         setProducts(productos);
       } catch (error) {
-        console.error("Error cargando catálogo:", error);
+        console.error('Error cargando catálogo:', error);
       } finally {
         setLoading(false);
       }
     };
-    
+
     cargarProductos();
   }, []);
 
-  if (loading) return <div className="py-20 text-center">Cargando catálogo...</div>;
+  const filteredProducts = products.filter((p) => {
+    const matchesCategory = activeFilter === 'todos' || p.category === activeFilter;
+    const term = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !term ||
+      p.name.toLowerCase().includes(term) ||
+      p.brand.toLowerCase().includes(term) ||
+      (p.description || '').toLowerCase().includes(term);
+    return matchesCategory && matchesSearch;
+  });
+
+  if (loading) {
+    return (
+      <section id="catalog-section" className="py-24 px-6 bg-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-ink/50 text-sm">Cargando catálogo...</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section id="catalog-section" className="pt-32 pb-20 px-6 bg-white/50">
+    <section id="catalog-section" className="py-24 px-6 bg-white">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-12 gap-6">
           <div>
-            <h2 className="text-4xl font-serif mb-2">Nuestro Catálogo</h2>
-            <p className="text-ink/60">Selección premium de armazones y cristales.</p>
+            <span className="text-accent uppercase tracking-[0.25em] text-xs font-bold mb-2 block">
+              Colección
+            </span>
+            <h2 className="text-4xl sm:text-5xl font-serif mb-2 text-ink">Nuestro Catálogo</h2>
+            <p className="text-ink/60 max-w-xl">
+              Explora nuestros armazones y accesorios. Consulta disponibilidad y asesoría personalizada directamente con un vendedor por WhatsApp.
+            </p>
           </div>
-          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-            <button 
-              onClick={() => setActiveFilter('todos')}
-              className={`px-6 py-2 rounded-full border text-sm transition-colors whitespace-nowrap ${activeFilter === 'todos' ? 'border-accent bg-accent/5 text-accent font-bold' : 'border-ink/10 hover:border-accent'}`}
-            >
-              Todos
-            </button>
-            <button 
-              onClick={() => setActiveFilter('lente')}
-              className={`px-6 py-2 rounded-full border text-sm transition-colors whitespace-nowrap ${activeFilter === 'lente' ? 'border-accent bg-accent/5 text-accent font-bold' : 'border-ink/10 hover:border-accent'}`}
-            >
-              Lentes
-            </button>
-            <button 
-              onClick={() => setActiveFilter('accesorio')}
-              className={`px-6 py-2 rounded-full border text-sm transition-colors whitespace-nowrap ${activeFilter === 'accesorio' ? 'border-accent bg-accent/5 text-accent font-bold' : 'border-ink/10 hover:border-accent'}`}
-            >
-              Accesorios
-            </button>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full lg:w-auto">
+            <div className="relative">
+              <Search className="w-4 h-4 text-ink/40 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar modelo o marca..."
+                className="w-full sm:w-64 pl-10 pr-4 py-2.5 rounded-full border border-ink/10 bg-[#FAF9FC] text-sm focus:outline-none focus:border-accent transition-colors"
+              />
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'lente', label: 'Lentes' },
+                { id: 'accesorio', label: 'Accesorios' },
+              ].map((filter) => (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => setActiveFilter(filter.id as 'todos' | 'lente' | 'accesorio')}
+                  className={`px-5 py-2.5 rounded-full border text-xs uppercase tracking-wider font-bold transition-all whitespace-nowrap ${
+                    activeFilter === filter.id
+                      ? 'border-accent bg-accent text-white shadow-sm'
+                      : 'border-ink/10 text-ink/70 hover:border-accent hover:text-accent'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {products.filter(p => activeFilter === 'todos' || p.category === activeFilter).map((product) => (
-            <motion.div
-              key={product.id}
-              whileHover={{ y: -10 }}
-              className="group cursor-pointer"
-              onClick={() => onViewDetail(product)}
-            >
-              <div className="aspect-square rounded-3xl flex items-center justify-center mb-4 bg-paper relative overflow-hidden mix-blend-multiply">
-                <img 
-                  src={product.image} 
-                  alt={product.name} 
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute top-4 left-4">
-                  <span className="bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold">
-                    {product.brand}
-                  </span>
-                </div>
-                
-                {/* Overlay Controls */}
-                <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); onTryOn(product); }}
-                    className="bg-paper text-ink p-4 rounded-full hover:bg-accent hover:text-white transition-all transform translate-y-4 group-hover:translate-y-0 duration-300 shadow-lg"
-                    title="Pruébatelos virtualmente"
-                  >
-                    <Camera className="w-5 h-5" />
-                  </button>
-                  {product.stock && product.stock > 0 ? (
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); onAddToCart(product); }}
-                      className="bg-accent text-white p-4 rounded-full hover:bg-white hover:text-accent transition-all transform translate-y-4 group-hover:translate-y-0 duration-400 shadow-lg"
-                      title="Agregar al carrito"
-                    >
-                      <ShoppingCart className="w-5 h-5" />
-                    </button>
-                  ) : (
-                    <button 
-                      className="bg-gray-400 text-white p-4 rounded-full cursor-not-allowed transform translate-y-4 group-hover:translate-y-0 duration-400 shadow-lg"
-                      title="Agotado"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <ShoppingCart className="w-5 h-5 opacity-50" />
-                    </button>
-                  )}
-                </div>
+        {filteredProducts.length === 0 ? (
+          <div className="text-center py-20 bg-[#FAF9FC] rounded-3xl border border-ink/5">
+            <p className="text-ink/50 font-medium">No encontramos productos que coincidan con tu búsqueda.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {filteredProducts.map((product) => {
+              const hasStock = (product.stock ?? 0) > 0;
+              const discountedPrice =
+                product.discount_percent && product.discount_percent > 0
+                  ? Math.round(product.price * (1 - product.discount_percent / 100))
+                  : product.price;
+              const whatsappUrl = buildWhatsAppUrl(
+                whatsappNumber,
+                buildProductWhatsAppMessage(product)
+              );
 
-                {product.is_featured && (
-                  <div className="absolute top-4 right-4 z-10">
-                    <span className="bg-accent text-white shadow-md px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold">
-                      Destacado
-                    </span>
-                  </div>
-                )}
+              return (
+                <motion.div
+                  key={product.id}
+                  whileHover={{ y: -6 }}
+                  transition={{ duration: 0.25 }}
+                  className="group bg-white rounded-3xl border border-ink/10 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col cursor-pointer"
+                  onClick={() => onViewDetail(product)}
+                >
+                  <div className="aspect-square bg-[#F8F6FC] relative overflow-hidden">
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      referrerPolicy="no-referrer"
+                    />
 
-                {product.stock && product.stock >= 10 ? (
-                  <div className={`absolute right-4 z-10 ${product.is_featured ? 'top-12' : 'top-4'}`}>
-                    <span className="bg-orange-500 text-white shadow-md px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold">
-                      PROMO 2x1
-                    </span>
+                    <div className="absolute top-3.5 left-3.5">
+                      <span className="bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold text-ink shadow-sm">
+                        {product.brand}
+                      </span>
+                    </div>
+
+                    {product.is_featured && (
+                      <div className="absolute top-3.5 right-3.5 z-10">
+                        <span className="bg-accent text-white shadow-md px-3 py-1 rounded-full text-[10px] uppercase tracking-widest font-bold">
+                          Destacado
+                        </span>
+                      </div>
+                    )}
+
+                    {product.discount_percent && product.discount_percent > 0 ? (
+                      <div className="absolute bottom-3.5 left-3.5">
+                        <span className="bg-red-500 text-white shadow-md px-2.5 py-1 rounded-full text-xs font-bold">
+                          -{product.discount_percent}%
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {/* Hover Overlay */}
+                    <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTryOn(product);
+                        }}
+                        className="bg-white text-ink p-3.5 rounded-full hover:bg-accent hover:text-white transition-all shadow-lg"
+                        title="Pruébatelos virtualmente"
+                      >
+                        <Camera className="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onViewDetail(product);
+                        }}
+                        className="bg-white text-ink p-3.5 rounded-full hover:bg-accent hover:text-white transition-all shadow-lg"
+                        title="Ver detalle"
+                      >
+                        <Eye className="w-5 h-5" />
+                      </button>
+                    </div>
                   </div>
-                ) : null}
-                
-                {product.discount_percent && product.discount_percent > 0 ? (
-                  <div className="absolute bottom-4 left-4">
-                    <span className="bg-red-500 text-white shadow-md px-2 py-1 rounded-md text-xs font-bold">
-                      -{product.discount_percent}%
-                    </span>
+
+                  <div className="p-5 flex flex-col flex-1">
+                    <div className="flex justify-between items-start gap-2 mb-2">
+                      <h3 className="font-serif text-xl leading-tight text-ink">{product.name}</h3>
+                      <span
+                        className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
+                          hasStock
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-red-100 text-red-600'
+                        }`}
+                      >
+                        {hasStock ? 'Disponible' : 'Consultar'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-2 mb-2">
+                      <p className="text-accent font-bold text-lg">
+                        ${discountedPrice.toLocaleString('es-CL')}
+                      </p>
+                      {product.discount_percent && product.discount_percent > 0 ? (
+                        <p className="text-xs text-ink/40 line-through">
+                          ${product.price.toLocaleString('es-CL')}
+                        </p>
+                      ) : null}
+                      <span className="text-[10px] text-ink/40 ml-auto">Precio ref.</span>
+                    </div>
+
+                    <p className="text-xs text-ink/55 line-clamp-2 mb-5 flex-1">
+                      {product.description}
+                    </p>
+
+                    <div className="flex gap-2 mt-auto">
+                      {whatsappUrl ? (
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 bg-[#25D366] hover:bg-[#1ebe5d] text-white py-2.5 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          WhatsApp
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onViewDetail(product);
+                          }}
+                          className="flex-1 bg-ink/10 text-ink/60 py-2.5 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5"
+                        >
+                          Ver detalles
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTryOn(product);
+                        }}
+                        className="border border-ink/15 hover:border-accent hover:text-accent text-ink/70 py-2.5 px-3 rounded-full text-xs font-bold flex items-center justify-center transition-colors"
+                        title="Probador virtual AR"
+                      >
+                        <Camera className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                ) : null}
-              </div>
-              <div className="flex justify-between items-start mt-4 mb-1">
-                <h3 className="font-serif text-xl">{product.name}</h3>
-                <span className={`text-xs font-bold px-2 py-1 rounded-full whitespace-nowrap ${
-                  !product.stock || product.stock <= 0 
-                    ? 'bg-red-100 text-red-600' 
-                    : 'bg-green-100 text-green-700'
-                }`}>
-                  {!product.stock || product.stock <= 0 ? 'Agotado' : `Stock: ${product.stock}`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 mb-2">
-                {product.discount_percent && product.discount_percent > 0 ? (
-                  <>
-                    <p className="text-accent font-semibold">${(product.price * (1 - product.discount_percent / 100)).toLocaleString('es-CL')}</p>
-                    <p className="text-sm text-ink/40 line-through">${product.price.toLocaleString('es-CL')}</p>
-                  </>
-                ) : (
-                  <p className="text-accent font-semibold">${product.price.toLocaleString('es-CL')}</p>
-                )}
-              </div>
-              <p className="text-sm text-ink/50 line-clamp-2">{product.description}</p>
-            </motion.div>
-          ))}
-        </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -50,6 +50,11 @@ export interface CartItem {
   lensOption: LensOption;
 }
 
+export interface SiteSettings {
+  whatsapp_number: string;
+  whatsapp_message: string;
+}
+
 export interface WorkOrder {
   id: number;
   user_id?: number;

@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient';
 // Definición de mocks de Supabase robustos con soporte de encadenamiento (.select().eq().single())
 const selectMock = vi.fn().mockReturnThis();
 const insertMock = vi.fn().mockReturnThis();
+const upsertMock = vi.fn().mockReturnThis();
 const deleteMock = vi.fn().mockReturnThis();
 const updateMock = vi.fn().mockReturnThis();
 const eqMock = vi.fn().mockReturnThis();
@@ -14,6 +15,7 @@ const thenMock = vi.fn();
 const queryBuilder = {
   select: selectMock,
   insert: insertMock,
+  upsert: upsertMock,
   delete: deleteMock,
   update: updateMock,
   eq: eqMock,
@@ -170,5 +172,29 @@ describe('api service', () => {
     await api.deleteAccount();
 
     expect(supabase.rpc).toHaveBeenCalledWith('delete_own_user');
+  });
+
+  it('siteSettings: debe leer y actualizar el número y mensaje de WhatsApp', async () => {
+    thenMock.mockImplementation((resolve) => resolve({
+      data: [
+        { key: 'whatsapp_number', value: '56911223344' },
+        { key: 'whatsapp_message', value: 'Hola prueba' },
+      ],
+      error: null,
+    }));
+
+    const loaded = await api.getSiteSettings();
+    expect(supabase.from).toHaveBeenCalledWith('site_settings');
+    expect(loaded.whatsapp_number).toBe('56911223344');
+    expect(loaded.whatsapp_message).toBe('Hola prueba');
+
+    thenMock.mockImplementation((resolve) => resolve({ error: null }));
+    const saved = await api.updateSiteSettings({
+      whatsapp_number: '+56 9 9988 7766',
+      whatsapp_message: 'Nuevo mensaje',
+    });
+    expect(upsertMock).toHaveBeenCalled();
+    expect(saved.whatsapp_number).toBe('56999887766');
+    expect(saved.whatsapp_message).toBe('Nuevo mensaje');
   });
 });

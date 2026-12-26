@@ -1,13 +1,88 @@
 import { supabase } from '../supabaseClient';
-import { Product, Appointment, User, LensOption, WorkOrder, CartItem } from '../types';
+import { Product, Appointment, User, LensOption, WorkOrder, CartItem, SiteSettings } from '../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { DEFAULT_WHATSAPP_MESSAGE, normalizeWhatsAppNumber } from '../utils/whatsapp';
+
+const SETTINGS_CACHE_KEY = 'optica_site_settings';
+
+const readCachedSettings = (): SiteSettings => {
+  try {
+    const saved = localStorage.getItem(SETTINGS_CACHE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return {
+        whatsapp_number: parsed.whatsapp_number || '',
+        whatsapp_message: parsed.whatsapp_message || DEFAULT_WHATSAPP_MESSAGE,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    whatsapp_number: '',
+    whatsapp_message: DEFAULT_WHATSAPP_MESSAGE,
+  };
+};
 
 export const api = {
   getProducts: async (): Promise<Product[]> => {
     const { data, error } = await supabase.from('products').select('*');
     if (error) throw new Error(error.message);
     return data || [];
+  },
+
+  getSiteSettings: async (): Promise<SiteSettings> => {
+    try {
+      const { data, error } = await supabase
+        .from('site_settings')
+        .select('key, value');
+
+      if (error || !data) {
+        return readCachedSettings();
+      }
+
+      const settings: SiteSettings = {
+        whatsapp_number: '',
+        whatsapp_message: DEFAULT_WHATSAPP_MESSAGE,
+      };
+
+      for (const row of data) {
+        if (row.key === 'whatsapp_number') {
+          settings.whatsapp_number = row.value || '';
+        } else if (row.key === 'whatsapp_message') {
+          settings.whatsapp_message = row.value || DEFAULT_WHATSAPP_MESSAGE;
+        }
+      }
+
+      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings));
+      return settings;
+    } catch {
+      return readCachedSettings();
+    }
+  },
+
+  updateSiteSettings: async (settings: SiteSettings): Promise<SiteSettings> => {
+    const normalized: SiteSettings = {
+      whatsapp_number: normalizeWhatsAppNumber(settings.whatsapp_number),
+      whatsapp_message: settings.whatsapp_message.trim() || DEFAULT_WHATSAPP_MESSAGE,
+    };
+
+    const rows = [
+      { key: 'whatsapp_number', value: normalized.whatsapp_number, updated_at: new Date().toISOString() },
+      { key: 'whatsapp_message', value: normalized.whatsapp_message, updated_at: new Date().toISOString() },
+    ];
+
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert(rows, { onConflict: 'key' });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(normalized));
+    return normalized;
   },
 
   loginUser: async (email: string, password: string): Promise<{ token: string, user: User }> => {
@@ -51,7 +126,6 @@ export const api = {
         .insert([{
           auth_id: data.user.id,
           email: email,
-          password_hash: 'supabase_auth',
           role: 'user'
         }]);
       if (profileError) {

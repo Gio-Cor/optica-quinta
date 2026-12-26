@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, X, Maximize2, ShoppingBag, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, X, Maximize2, MessageCircle, Loader2, Upload } from 'lucide-react';
 import { Product } from '../types';
+import { buildWhatsAppUrl, buildProductWhatsAppMessage } from '../utils/whatsapp';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -52,7 +53,7 @@ const getModelBaseConfig = (name: string) => {
   return { rotationY, useZAsWidth };
 };
 
-export const VirtualTryOnModal = ({ product, onClose }: { product: Product, onClose: () => void }) => {
+export const VirtualTryOnModal = ({ product, onClose, whatsappNumber = '' }: { product: Product, onClose: () => void, whatsappNumber?: string }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1016,10 +1017,28 @@ export const VirtualTryOnModal = ({ product, onClose }: { product: Product, onCl
           </div>
 
           <div className="mt-4 md:mt-8 space-y-3">
-            <p className="text-xl md:text-2xl font-serif text-accent">${product.price.toLocaleString('es-CL')}</p>
-            <button className="w-full bg-ink text-white py-3.5 md:py-4 rounded-2xl font-bold hover:bg-accent transition-colors flex items-center justify-center gap-2 text-sm">
-              <ShoppingBag className="w-4 h-4" /> Agregar al Carrito
-            </button>
+            <p className="text-xl md:text-2xl font-serif text-accent">
+              ${product.price.toLocaleString('es-CL')}
+              <span className="text-xs font-sans text-ink/40 ml-2">Precio ref.</span>
+            </p>
+            {buildWhatsAppUrl(whatsappNumber, buildProductWhatsAppMessage(product)) ? (
+              <a
+                href={buildWhatsAppUrl(whatsappNumber, buildProductWhatsAppMessage(product))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-[#25D366] text-white py-3.5 md:py-4 rounded-2xl font-bold hover:bg-[#1ebe5d] transition-colors flex items-center justify-center gap-2 text-sm shadow-lg"
+              >
+                <MessageCircle className="w-4 h-4" /> Consultar por WhatsApp
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full bg-ink text-white py-3.5 md:py-4 rounded-2xl font-bold hover:bg-accent transition-colors flex items-center justify-center gap-2 text-sm"
+              >
+                Cerrar Probador
+              </button>
+            )}
           </div>
         </div>
       </div>
