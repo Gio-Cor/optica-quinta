@@ -13,19 +13,19 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "Backend/src/index.ts"
+      "dest": "/Backend/src/index.ts"
     },
     {
       "src": "/admin(/.*)?",
-      "dest": "Frontend/index.html"
+      "dest": "/Frontend/index.html"
     },
     {
-      "src": "/producto/.*",
-      "dest": "Frontend/index.html"
+      "src": "/producto/(.*)",
+      "dest": "/Frontend/index.html"
     },
     {
       "src": "/(.*)",
-      "dest": "Frontend/$1"
+      "dest": "/Frontend/$1"
     }
   ]
 }
