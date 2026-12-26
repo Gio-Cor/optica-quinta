@@ -24,6 +24,11 @@ export const AuthForm = ({ onLogin, onBackHome }: AuthFormProps) => {
 
     try {
       const data = await api.loginUser(username, password);
+      if (data.user.role !== 'admin') {
+        await supabase.auth.signOut();
+        setError('Acceso denegado. Esta cuenta no tiene permisos de administrador.');
+        return;
+      }
       onLogin(data.token, data.user);
       setError('');
     } catch (err: any) {

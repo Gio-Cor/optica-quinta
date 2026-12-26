@@ -3,6 +3,16 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { AuthForm } from '../components/AuthForm';
 import { api } from '../services/api';
+import { supabase } from '../supabaseClient';
+
+vi.mock('../supabaseClient', () => ({
+  supabase: {
+    auth: {
+      signOut: vi.fn().mockResolvedValue({ error: null }),
+      resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }),
+    },
+  },
+}));
 
 vi.mock('../services/api', () => {
   return {
@@ -63,6 +73,30 @@ describe('AuthForm Component', () => {
     await waitFor(() => {
       expect(api.loginUser).toHaveBeenCalledWith('admin@test.com', 'password123');
       expect(mockOnLogin).toHaveBeenCalledWith('mock-jwt-token', mockUserData);
+    });
+  });
+
+  it('debe rechazar y cerrar sesión si la cuenta no tiene rol admin', async () => {
+    vi.mocked(api.loginUser).mockResolvedValue({
+      token: 'mock-jwt-token',
+      user: {
+        id: 'user-123',
+        email: 'cliente@test.com',
+        role: 'user',
+        full_name: 'Cliente',
+      },
+    });
+
+    render(<AuthForm onLogin={mockOnLogin} />);
+
+    fireEvent.change(screen.getByPlaceholderText('correo@ejemplo.com'), { target: { value: 'cliente@test.com' } });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+
+    await waitFor(() => {
+      expect(supabase.auth.signOut).toHaveBeenCalled();
+      expect(mockOnLogin).not.toHaveBeenCalled();
+      expect(screen.getByText(/no tiene permisos de administrador/i)).toBeInTheDocument();
     });
   });
 });

@@ -32,15 +32,7 @@ export default function App() {
     whatsapp_message: DEFAULT_WHATSAPP_MESSAGE,
   });
 
-  const [loggedInUser, setLoggedInUser] = useState<User | null>(() => {
-    try {
-      const saved = localStorage.getItem('adminUser');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      localStorage.removeItem('adminUser');
-      return null;
-    }
-  });
+  const [loggedInUser, setLoggedInUser] = useState<User | null>(null);
 
   const adminRoute = isAdminPath(pathname);
 
@@ -61,6 +53,12 @@ export default function App() {
   }, [loadSettings]);
 
   useEffect(() => {
+    const clearAdminSession = () => {
+      setLoggedInUser(null);
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('adminUser');
+    };
+
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session) {
         const { data: userData } = await supabase
@@ -69,7 +67,7 @@ export default function App() {
           .eq('auth_id', session.user.id)
           .single();
 
-        if (userData) {
+        if (userData && userData.role === 'admin') {
           const user: User = {
             id: session.user.id,
             email: session.user.email || '',
@@ -81,11 +79,11 @@ export default function App() {
           setLoggedInUser(user);
           localStorage.setItem('adminUser', JSON.stringify(user));
           localStorage.setItem('adminToken', session.access_token);
+        } else {
+          clearAdminSession();
         }
       } else {
-        setLoggedInUser(null);
-        localStorage.removeItem('adminToken');
-        localStorage.removeItem('adminUser');
+        clearAdminSession();
       }
       setSessionLoading(false);
     });
@@ -94,6 +92,8 @@ export default function App() {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
         navigateToPath('/admin');
+      } else if (event === 'SIGNED_OUT') {
+        clearAdminSession();
       }
     });
 
@@ -175,10 +175,11 @@ export default function App() {
       );
     }
 
-    if (!loggedInUser) {
+    if (!loggedInUser || loggedInUser.role !== 'admin') {
       return (
         <AuthForm
           onLogin={(token, user) => {
+            if (user.role !== 'admin') return;
             setLoggedInUser(user);
             localStorage.setItem('adminToken', token);
             localStorage.setItem('adminUser', JSON.stringify(user));
