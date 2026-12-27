@@ -98,7 +98,7 @@ export const Footer = ({ onNavigate, whatsappNumber = '', whatsappMessage }: Foo
                   className="inline-flex items-center gap-2 text-[#25D366] hover:underline font-semibold"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  Atención por WhatsApp
+                  Hablar por WhatsApp
                 </a>
               </li>
             )}

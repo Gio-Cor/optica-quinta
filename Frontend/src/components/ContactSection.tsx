@@ -152,7 +152,7 @@ export const ContactSection = ({ whatsappNumber, whatsappMessage }: ContactSecti
                           rel="noopener noreferrer"
                           className="text-sm font-semibold text-ink hover:text-[#1ebe5d] transition-colors mt-0.5 inline-block"
                         >
-                          Escribir por WhatsApp
+                          Escribir al vendedor
                         </a>
                       </div>
                     </div>
@@ -193,7 +193,7 @@ export const ContactSection = ({ whatsappNumber, whatsappMessage }: ContactSecti
                 ¿Tienes dudas o buscas un modelo en particular?
               </h4>
               <p className="text-ink/60 text-sm mt-0.5">
-                Escríbenos directamente a nuestro WhatsApp y te atenderemos a la brevedad.
+                Escríbenos directamente por WhatsApp y un vendedor te asesorará.
               </p>
             </div>
             <a
