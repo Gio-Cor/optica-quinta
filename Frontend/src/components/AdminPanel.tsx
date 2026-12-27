@@ -987,7 +987,7 @@ export const AdminPanel = ({
                                 </span>
                               </td>
                               <td className="px-6 py-4 text-center">
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${p.stock && p.stock > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                                <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${p.stock && p.stock > 0 ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
                                   {p.stock && p.stock > 0 ? `Disponible (${p.stock})` : 'Consultar'}
                                 </span>
                               </td>

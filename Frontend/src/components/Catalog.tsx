@@ -192,7 +192,7 @@ export const Catalog = ({ onTryOn, onViewDetail, whatsappNumber }: CatalogProps)
                         className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
                           hasStock
                             ? 'bg-green-100 text-green-700'
-                            : 'bg-red-100 text-red-600'
+                            : 'bg-blue-100 text-blue-700'
                         }`}
                       >
                         {hasStock ? 'Disponible' : 'Consultar'}
