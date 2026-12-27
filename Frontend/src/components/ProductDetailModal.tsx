@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { X, Camera, MessageCircle, CheckCircle2, Shield, MapPin } from 'lucide-react';
 import { Product } from '../types';
-import { buildWhatsAppUrl, buildProductWhatsAppMessage, formatWhatsAppNumber } from '../utils/whatsapp';
+import { buildWhatsAppUrl, buildProductWhatsAppMessage } from '../utils/whatsapp';
 
 interface ProductDetailModalProps {
   product: Product;
@@ -224,7 +224,7 @@ export const ProductDetailModal = ({
                   <span>CONSULTAR CON EL VENDEDOR POR WHATSAPP</span>
                 </a>
                 <p className="text-center text-xs text-ink/50">
-                  Te redirigiremos a WhatsApp ({formatWhatsAppNumber(whatsappNumber)}) con los datos de este modelo listos para enviar.
+                  Te redirigiremos a WhatsApp con los datos de este modelo listos para enviar.
                 </p>
               </div>
             ) : (

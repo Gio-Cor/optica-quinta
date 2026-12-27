@@ -1,6 +1,6 @@
 import React from 'react';
 import { MapPin, Clock, MessageCircle, Navigation, LocateFixed } from 'lucide-react';
-import { buildWhatsAppUrl, DEFAULT_WHATSAPP_MESSAGE, formatWhatsAppNumber } from '../utils/whatsapp';
+import { buildWhatsAppUrl, DEFAULT_WHATSAPP_MESSAGE } from '../utils/whatsapp';
 
 interface ContactSectionProps {
   whatsappNumber: string;
@@ -152,7 +152,7 @@ export const ContactSection = ({ whatsappNumber, whatsappMessage }: ContactSecti
                           rel="noopener noreferrer"
                           className="text-sm font-semibold text-ink hover:text-[#1ebe5d] transition-colors mt-0.5 inline-block"
                         >
-                          {formatWhatsAppNumber(whatsappNumber)}
+                          Escribir por WhatsApp
                         </a>
                       </div>
                     </div>
@@ -193,8 +193,7 @@ export const ContactSection = ({ whatsappNumber, whatsappMessage }: ContactSecti
                 ¿Tienes dudas o buscas un modelo en particular?
               </h4>
               <p className="text-ink/60 text-sm mt-0.5">
-                Escríbenos directamente a nuestro WhatsApp:{' '}
-                <span className="font-semibold text-ink">{formatWhatsAppNumber(whatsappNumber)}</span>
+                Escríbenos directamente a nuestro WhatsApp y te atenderemos a la brevedad.
               </p>
             </div>
             <a

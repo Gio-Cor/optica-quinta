@@ -1,7 +1,7 @@
 import React from 'react';
 import { Instagram, MapPin, MessageCircle } from 'lucide-react';
 import { Logo } from './Logo';
-import { buildWhatsAppUrl, DEFAULT_WHATSAPP_MESSAGE, formatWhatsAppNumber } from '../utils/whatsapp';
+import { buildWhatsAppUrl, DEFAULT_WHATSAPP_MESSAGE } from '../utils/whatsapp';
 
 interface FooterProps {
   onNavigate?: (section: string) => void;
@@ -98,7 +98,7 @@ export const Footer = ({ onNavigate, whatsappNumber = '', whatsappMessage }: Foo
                   className="inline-flex items-center gap-2 text-[#25D366] hover:underline font-semibold"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  {formatWhatsAppNumber(whatsappNumber)}
+                  Atención por WhatsApp
                 </a>
               </li>
             )}
